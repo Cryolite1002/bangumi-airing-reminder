@@ -45,7 +45,7 @@ notify:
   monthly:
     # 本月热门卡片是否也通过 Server酱推送；cadence: daily | weekly | month_first | never
     enabled: true
-    cadence: "weekly"
+    cadence: "month_first"
   serverchan:
     enabled: true
     # SendKey 只从环境变量读取，不要把真实 Key 写进配置文件
