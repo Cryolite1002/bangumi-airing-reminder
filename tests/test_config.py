@@ -37,6 +37,9 @@ hot:
     assert config.render.detail_request_interval_seconds == 0.25
     assert config.render.bold_font_path is None
     assert config.render.regular_font_path is None
+    assert config.monthly_notify.enabled is True
+    assert config.monthly_notify.cadence == "weekly"
+    assert config.state.progress_state_path == (tmp_path / "state" / "progress.json").resolve()
 
 
 @pytest.mark.parametrize(
@@ -133,3 +136,25 @@ render:
     assert config.render.update_output_path == (tmp_path / "output" / "update_notification.png").resolve()
     assert config.render.bold_font_path == (tmp_path / "fonts" / "bold.ttf").resolve()
     assert config.render.regular_font_path is None
+
+
+def test_monthly_notify_and_state_path_can_be_configured(tmp_path):
+    path = write_config(
+        tmp_path,
+        """
+http: {user_agent: ok}
+state:
+  progress_state_path: custom/progress.json
+notify:
+  monthly:
+    enabled: false
+    cadence: month_first
+""".strip(),
+    )
+    config = load_config(path)
+    assert config.monthly_notify.enabled is False
+    assert config.monthly_notify.cadence == "month_first"
+    assert config.state.progress_state_path == (tmp_path / "custom" / "progress.json").resolve()
+    bad = write_config(tmp_path, 'http: {user_agent: ok}\nnotify: {monthly: {cadence: hourly}}')
+    with pytest.raises(ConfigError, match="cadence"):
+        load_config(bad)

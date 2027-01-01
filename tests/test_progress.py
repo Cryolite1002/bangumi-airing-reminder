@@ -120,6 +120,25 @@ def test_notification_single_new_episode_is_markdown_with_progress_and_next():
     assert "https://bgm.tv/subject/101" in desp
 
 
+def test_notification_can_include_public_image_markdown_url():
+    progress = make_progress([raw_episode(1, 1, "2026-12-31")], eps=1)
+    event = ProgressEvent(progress=progress, new_episodes=(progress.aired[-1],))
+    title, desp = build_notification_message(
+        [event],
+        "2026-12-31T09:00:00+08:00",
+        image_urls=["https://raw.githubusercontent.com/u/r/abc/output/update_notification.png"],
+    )
+    assert title.startswith("追番更新｜")
+    assert (
+        "![追番更新通知图](https://raw.githubusercontent.com/u/r/abc/output/update_notification.png)"
+        in desp
+    )
+    assert desp.index("![追番更新通知图]") < desp.index("### 示例阿尔法")
+    # 空 URL 不会生成空图片。
+    _, plain = build_notification_message([event], "2026-12-31T09:00:00+08:00", image_urls=["", "  "])
+    assert "![追番更新通知图]" not in plain
+
+
 def test_notification_aggregates_multiple_subjects_into_one_message():
     progress_a = make_progress(
         [raw_episode(1, 1, "2026-12-20"), raw_episode(2, 2, "2026-12-31")], eps=2

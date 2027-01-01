@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
@@ -164,6 +165,7 @@ def _markdown_link_text(value: str) -> str:
 def build_notification_message(
     events: tuple[ProgressEvent, ...] | list[ProgressEvent],
     checked_at: str,
+    image_urls: Sequence[str] | None = None,
 ) -> tuple[str, str]:
     """把一次运行发现的全部新集聚合成一条 Server酱标题 + Markdown 正文。"""
     if not events:
@@ -182,7 +184,11 @@ def build_notification_message(
     else:
         title = f"追番更新｜{len(events)} 部动画、共 {total_new} 集更新"
 
-    lines = ["## 追番更新提醒", "", f"检查时间：{checked_at}", ""]
+    lines = ["## 追番更新提醒", ""]
+    for image_url in image_urls or ():
+        if isinstance(image_url, str) and image_url.strip():
+            lines.extend([f"![追番更新通知图]({image_url.strip()})", ""])
+    lines.extend([f"检查时间：{checked_at}", ""])
     for event in events:
         progress = event.progress
         subject = progress.subject

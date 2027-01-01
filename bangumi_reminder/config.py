@@ -1,7 +1,7 @@
 """读取并校验 config.yaml。"""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +55,17 @@ class ServerChanConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class MonthlyNotifyConfig:
+    enabled: bool
+    cadence: str
+
+
+@dataclass(frozen=True, slots=True)
+class StateConfig:
+    progress_state_path: Path
+
+
+@dataclass(frozen=True, slots=True)
 class AppConfig:
     http: HttpConfig
     hot: HotConfig
@@ -62,6 +73,12 @@ class AppConfig:
     progress: ProgressConfig
     notify: ServerChanConfig
     source_path: Path
+    monthly_notify: MonthlyNotifyConfig = field(
+        default_factory=lambda: MonthlyNotifyConfig(enabled=False, cadence="weekly")
+    )
+    state: StateConfig = field(
+        default_factory=lambda: StateConfig(progress_state_path=Path("state/progress.json"))
+    )
 
 
 def _mapping(value: Any, name: str) -> dict[str, Any]:
@@ -144,6 +161,8 @@ def load_config(path: str | Path) -> AppConfig:
     progress_raw = _mapping(raw.get("progress"), "progress")
     notify_raw = _mapping(raw.get("notify"), "notify")
     serverchan_raw = _mapping(notify_raw.get("serverchan"), "notify.serverchan")
+    monthly_raw = _mapping(notify_raw.get("monthly"), "notify.monthly")
+    state_raw = _mapping(raw.get("state"), "state")
 
     base_url = str(http_raw.get("base_url", "https://api.bgm.tv")).strip().rstrip("/")
     if not base_url.startswith(("http://", "https://")):
@@ -234,6 +253,20 @@ def load_config(path: str | Path) -> AppConfig:
         ),
         channel=channel,
     )
+    monthly_enabled = monthly_raw.get("enabled", True)
+    if not isinstance(monthly_enabled, bool):
+        raise ConfigError("notify.monthly.enabled 必须是 true 或 false")
+    cadence = str(monthly_raw.get("cadence", "weekly")).strip().lower()
+    if cadence not in {"daily", "weekly", "month_first", "never"}:
+        raise ConfigError("notify.monthly.cadence 只能是 daily、weekly、month_first 或 never")
+    monthly_notify = MonthlyNotifyConfig(enabled=monthly_enabled, cadence=cadence)
+    state = StateConfig(
+        progress_state_path=_resolve_output_path(
+            project_dir,
+            state_raw.get("progress_state_path", "state/progress.json"),
+            "state.progress_state_path",
+        )
+    )
     return AppConfig(
         http=http,
         hot=hot,
@@ -241,4 +274,6 @@ def load_config(path: str | Path) -> AppConfig:
         progress=progress,
         notify=notify,
         source_path=config_path,
+        monthly_notify=monthly_notify,
+        state=state,
     )

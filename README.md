@@ -1,9 +1,9 @@
 # Bangumi 在播热门榜 + 追番更新提醒
 
-当前已完成：功能一「本月在播热度榜」从抓取到 **Pillow 图片渲染**的完整链路；功能二已完成追番进度跟踪、Server酱文本推送，以及检测到更新时的 **Pillow 更新通知图（任务二）**。
+当前已完成端到端链路：功能一「本月在播热度榜」+ 功能二「追番更新提醒」，GitHub Actions 每天定时运行，生成的 PNG 提交到公开仓库并用 GitHub raw 公网 URL 嵌入 Server酱 Markdown 消息，追番状态通过仓库里的 `state/progress.json` 跨运行保留。
 
 ```text
-GitHub Actions / 本地定时（后续再加）
+GitHub Actions 每天 09:00（北京时间）/ 手动 workflow_dispatch
                     │
         ┌───────────┴────────────┐
         ▼                        ▼
@@ -17,11 +17,18 @@ SQLite daily_hot 全量快照            ↓
 data/latest_hot.json（Top N）        ↓
         ↓                         与上次状态比较，发现新增已播集
   Pillow 渲染 750×1200 月度卡片        ↓
-        ↓                    聚合成一条 Markdown → Server酱 → 微信
+        ↓                     Pillow 渲染单部/多部更新通知图
 output/monthly_top10.png           output/update_notification.png
+        └──────────────┬─────────────────┘
+                       ▼
+        git commit + push 到公开仓库 → raw.githubusercontent.com/.../<commit>/...
+                       ↓
+        Server酱 desp 内嵌 ![图片](公网rawURL) → 微信消息详情
+                       ↓
+        追番成功通知后标记 handled_at/notified_at → 导出 state/progress.json → 提交回仓库
 ```
 
-**尚未做**：图片上传/公网托管、把图片 URL 嵌入 Server酱消息、GitHub Actions 工作流。Server酱 目前发的仍是**文字版 Markdown 通知**，更新通知图会先生成到本地 `output/`。
+本地不带 `--publish-images` 运行仍兼容原来的“生成到本地 + 发文字”模式；云端工作流使用 `--publish-images` 执行上面的完整发布链路。
 **不读取** Bangumi 用户收藏，不需要 Bangumi Token。
 
 ---
@@ -175,7 +182,7 @@ Server酱 `title` 截断到 60 字符、`desp` 截断到 32000 字符。
 
 ### 8. 任务二：更新通知图
 
-每当本轮检测到 `events`（新增已播章节）且不是 `--dry-run`，除原有文字推送外，还会调用 [update_render.py](bangumi_reminder/update_render.py) 生成 `output/update_notification.png`；没有更新时不覆盖旧图。
+每当本轮检测到 `events`（新增已播章节）且不是 `--dry-run`，会调用 [update_render.py](bangumi_reminder/update_render.py) 生成 `output/update_notification.png`；没有更新时不覆盖旧图。云端 `--publish-images` 模式下该图先提交/公开，再作为 Markdown 图片嵌入推送正文；普通本地模式仍按原来的文字推送兼容。
 
 - 单部更新：竖版 **750×1000**，白色大卡片水平、垂直居中；
 - 多部更新：**合并到同一张图**，宽度仍为 750，按卡片纵向排列、高度随数量增长（保持 180×250 封面和 32px 番名不缩小）；
@@ -195,7 +202,7 @@ Server酱 `title` 截断到 60 字符、`desp` 截断到 32000 字符。
 - 单部：[output/update_notification.png](output/update_notification.png)，剧情《学生会也有洞！》更新至第 12 话；
 - 多部：[output/update_notification_multi.png](output/update_notification_multi.png)，两部作品合图，第一部一次新增 2 集、第二部新增 1 集。
 
-> 当前 Server酱消息仍为文字版：图片只在本地生成，尚未上传到公网，因此还没有把图片 URL 加进 `desp`。
+> 云端发布模式下 Server酱消息会在 `desp` 顶部包含 `![追番更新通知图](https://raw.githubusercontent.com/...)`；Server酱要求在消息详情页查看 Markdown 图片。
 
 ---
 
@@ -241,6 +248,55 @@ GitHub Actions 以后应放在 Repository Secret，不要提交真实 Key。`.en
 - 错误信息不会把 SendKey 或包含 Key 的 URL 输出到终端；
 - Server酱免费额度目前每天 5 条，聚合推送可节省次数。
 
+### 4. GitHub Actions 云端发布与状态持久化
+
+工作流位于 [.github/workflows/daily.yml](.github/workflows/daily.yml)：
+
+```text
+每天 UTC 01:00（北京时间 09:00）或手动 Run workflow
+→ checkout main
+→ Python 3.12 + requirements（含 Pillow）
+→ 安装 fonts-noto-cjk 中文字体
+→ python main.py --publish-images
+```
+
+`--publish-images` 的执行顺序：
+
+1. 如配置了 `progress.tracked_subjects`，先把仓库中的 `state/progress.json` 导入临时 SQLite（全新 runner 因此能恢复基线/已处理章节/已通知状态）；
+2. 抓取热门榜与追番进度、渲染 PNG；
+3. `GitRawPublisher` 对生成的图片执行 `git add → git commit → git push`；
+4. 用新提交 SHA 生成 `https://raw.githubusercontent.com/<owner>/<repo>/<sha>/output/....png`；
+5. 用 HTTP GET 轮询直到图片公开可访问；
+6. Server酱 消息 `desp` 内嵌 Markdown 图片：
+
+   ```markdown
+   ![追番更新通知图](https://raw.githubusercontent.com/.../output/update_notification.png)
+   ```
+
+7. 只有 Server酱 返回 `code == 0` 才在 SQLite 标记 `handled_at/notified_at`；
+8. `export_progress_state()` 写 `state/progress.json`，`GitRawPublisher` 再提交并 push 状态；
+9. 如果本轮 Server酱发送失败，状态保持“待通知”，下次运行仍会重试（可能重复提交相同图片不会产生新提交，但当前 HEAD 已包含该图，URL 仍可用）。
+
+图片 URL 带 **commit SHA**，同一个 `output/update_notification.png` 被新内容覆盖后 URL 会变化，不需要担心微信/Server酱缓存旧图。
+
+用户配置：
+
+1. 仓库必须是 **Public**（公开仓库的 raw URL 可无需认证访问；私有仓库需要改用对象存储并自定义发布器）；
+2. Actions 页面启用工作流；
+3. Settings → Secrets and variables → Actions 新增 `SERVERCHAN_SEND_KEY`；
+4. 若 GitHub 账户/组织限制了 `GITHUB_TOKEN`，需要在 Actions → General → Workflow permissions 允许读写，工作流本身已声明 `permissions: contents: write`；
+5. 编辑自己 Fork 的 `config.yaml` 的 `progress.tracked_subjects` 填要追的番剧 ID；
+6. 手动 Run workflow 验收。第一次追番只建基线；月卡默认每周一推送，可在 `notify.monthly.cadence` 改为 `daily`、`month_first`、`never` 或 `enabled: false`。
+
+本地想模拟云端发布时（有推送权限且仓库公开）：
+
+```powershell
+$env:SERVERCHAN_SEND_KEY = "你的SendKey"
+python main.py --publish-images
+```
+
+不带 `--publish-images` 的本地运行不会提交/推送文件，也不会自动发送月卡。
+
 ---
 
 ## 四、目录
@@ -261,14 +317,19 @@ bangumi-airing-reminder/
 │   ├── progress.py               章节清洗、已播/下一话计算、通知 Markdown
 │   ├── progress_store.py         progress_state / progress_episodes 状态
 │   ├── progress_pipeline.py      功能二：基线、新集检测、推送、去重
+│   ├── progress_state_file.py    state/progress.json 导入/导出
 │   ├── notifications.py          Server酱客户端、Key 环境变量读取
+│   ├── delivery.py               月卡推送频率与带图 Markdown 文案
+│   ├── publish.py                Git commit/push → GitHub raw 公网图片 URL
 │   ├── monthly_render.py         任务一：详情补充、封面下载/占位、Pillow 月卡
 │   ├── update_render.py          任务二：单部/多部更新通知图
 │   └── cli.py                    命令行参数与终端输出
+├── .github/workflows/daily.yml   GitHub Actions 每日定时/手动运行
+├── state/progress.json           云端跨运行保存的追番状态（首次有追踪后生成）
 ├── tests/
 │   ├── fixtures/calendar_sample.json
 │   └── test_*.py                 离线测试
-└── data/                         运行后生成，已忽略
+├── data/                         运行后生成，已忽略
     ├── bangumi.db                daily_hot + progress_state + progress_episodes
     └── latest_hot.json
 └── output/                       渲染结果（提交/保留）
@@ -318,6 +379,14 @@ python main.py
 - 追番进度：读取 `tracked_subjects`，有新集就尝试 Server酱文字推送，并生成 `output/update_notification.png`；
 - `tracked_subjects: []` 时追番部分直接跳过；
 - 只要追番部分发现新集但通知器未配置或发送失败，命令返回非 0，方便以后 Actions 标记失败。
+
+本地运行默认只写本地/发文字，不自动 commit/push 图片或发送月卡。GitHub Actions 使用：
+
+```powershell
+python main.py --publish-images
+```
+
+该模式会先导入/导出 `state/progress.json`，把图片与状态 commit+push，再用公开 raw URL 发带图消息；`--publish-images` 不能与 `--dry-run` 或 `--from-file` 同用。工作流的 `SERVERCHAN_SEND_KEY` 由 Repository Secret 提供。
 
 ### 2. 只运行追番进度
 
@@ -390,6 +459,7 @@ pytest
 - Pillow 月卡：textbbox 居中、按像素宽度省略/换行、占位块首字、圆角封面、两列五行布局；
 - 封面下载超时/404/坏数据回退占位，详情失败回退日历字段，均不会跳过卡片。
 - 更新通知图：单部 750×1000、多部同图、封面/文案/强调色/NEW 标签、简介 60 字截断、失败封面占位、CLI 更新时自动生成、无更新不生成。
+- 带图发布：Server酱正文图片 Markdown、月卡推送频率、Git commit/push 与 raw URL（使用临时真实 git 仓库测试）、状态导入/导出往返与损坏保护、跨“全新 runner”状态恢复后更新推送成功、发布失败不标记已通知、CLI 月卡带图推送、GitHub Actions 工作流结构。
 
 ---
 
@@ -434,8 +504,9 @@ pytest
 
 ## 八、当前边界与后续
 
-- 任务一、任务二渲染均已实现；Server酱目前仍是文字推送。下一步需要把更新通知图上传到公网（如 GitHub raw）取得公开 URL，再把 Markdown 图片语法加入 `desp`，Server酱才会在微信消息详情里显示图片。
-- 当前没有 GitHub Actions；搬到 Actions 后运行器文件系统不保留，`data/bangumi.db` 或导出状态必须提交/保存到外部，否则每轮都会像首次运行一样只建基线。
+- 任务一、任务二渲染、GitHub raw 图片托管、Server酱带图 Markdown、每日 GitHub Actions 和 `state/progress.json` 跨运行持久化均已实现；需要在 Fork 中配置 Secret、`tracked_subjects` 并在真实微信中验收。
+- `--publish-images` 依赖公开 GitHub 仓库的 raw 匿名访问；若仓库私有，需要换成对象存储发布器。
+- 月卡默认只在周一推送（`notify.monthly.cadence: weekly`），可在配置中改为 `daily`、`month_first`、`never` 或关闭；周一若同时有追番更新会发送两条消息，仍在 Server酱免费额度内。
 - Server酱消息成功但写状态失败可能重复一次；发送失败不会丢待通知。
 - 不读取用户收藏，不写 Bangumi，不需要 Token。
-- 只实现配置 `tracked_subjects` 的追番列表；全部在播自动追踪、图片公网托管、GitHub Actions 持久化和公众号多用户分发不在本阶段范围。
+- 只实现配置 `tracked_subjects` 的追番列表；全部在播自动追踪、公众号多用户分发不在当前范围。

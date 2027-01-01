@@ -37,7 +37,15 @@ progress:
   # 同一轮抓取多个作品时，相邻 API 请求之间的间隔秒数
   request_interval_seconds: 1.0
 
+state:
+  # 云端 Actions 跨机器持久化的追番状态；本地运行时也会自动导入/导出
+  progress_state_path: "state/progress.json"
+
 notify:
+  monthly:
+    # 本月热门卡片是否也通过 Server酱推送；cadence: daily | weekly | month_first | never
+    enabled: true
+    cadence: "weekly"
   serverchan:
     enabled: true
     # SendKey 只从环境变量读取，不要把真实 Key 写进配置文件
