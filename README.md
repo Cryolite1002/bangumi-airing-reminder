@@ -420,28 +420,6 @@ bangumi-airing-reminder/
 
 ---
 
-## 测试
-
-```powershell
-pip install -r requirements-dev.txt
-pytest
-```
-
-测试全部离线，不访问真实 Bangumi、Server酱或 GitHub，覆盖：
-
-- `/calendar` 过滤、去重、缺失字段、排序、题材标签选择；
-- HTTP 重试、404、无效 JSON、章节分页；
-- SQLite 同日覆盖、事务回滚、跨日历史；
-- 追番基线、一次多集、多作品、失败重试、通知去重；
-- 封面/详情下载失败时的 placeholder 回退；
-- 月卡 750×1200、单/多更新图布局、`draw.textbbox()` 居中、省略号；
-- Server酱请求格式与错误脱敏；
-- Git 发布器真实临时仓库 commit/push 测试、raw URL 生成；
-- `state/progress.json` 导入导出、损坏保护、模拟 Actions 新机器恢复后推送；
-- 月卡推送频率、带图 Markdown、GitHub Actions 工作流结构。
-
----
-
 ## 常见问题
 
 ### Q1：第一次运行为什么没有收到追番更新消息？
