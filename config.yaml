@@ -1,0 +1,47 @@
+# Bangumi 在播热门榜：第一阶段配置（抓取 → 清洗 → 排序 → 持久化）
+
+http:
+  base_url: "https://api.bgm.tv"
+  timeout_seconds: 20
+  max_retries: 3
+  backoff_seconds: 1.5
+  # 公开调用请保留描述性 User-Agent；公开仓库后可改成项目地址
+  user_agent: "bangumi-airing-reminder/0.1 (local development)"
+  # 本地直连超时时，可先设置 HTTPS_PROXY 环境变量，再把下面的值改为 true
+  trust_env_proxy: true
+
+hot:
+  # 最终 latest_hot.json 导出的名次数量；SQLite 始终保存全部候选
+  top_n: 10
+  # 相对路径以本配置文件所在目录为基准
+  db_path: "data/bangumi.db"
+  latest_json_path: "data/latest_hot.json"
+
+render:
+  # 任务一：每月热门 Top10 卡片
+  monthly_output_path: "output/monthly_top10.png"
+  # 任务二：检测到追番更新时的通知卡片（多部更新合并到同一张长图）
+  update_output_path: "output/update_notification.png"
+  # 下载封面的 requests 超时（秒）；失败时使用纯色占位块 + 番名首字
+  image_timeout_seconds: 12
+  # 为 Top10 补充标签/medium 封面时，相邻 /v0/subjects/{id} 请求的间隔
+  detail_request_interval_seconds: 0.25
+  # 留空则自动查找系统中文字体；部署到 Linux 时可填 Noto Sans CJK 路径
+  bold_font_path: ""
+  regular_font_path: ""
+
+progress:
+  # 想追踪哪些番，就填它们在 Bangumi 的条目 ID（bgm.tv/subject/12345 → 12345）
+  # 首次抓到某部作品只建立基线，不把历史集数一次性推送；之后新增已播集才提醒。
+  tracked_subjects: []
+  # 同一轮抓取多个作品时，相邻 API 请求之间的间隔秒数
+  request_interval_seconds: 1.0
+
+notify:
+  serverchan:
+    enabled: true
+    # SendKey 只从环境变量读取，不要把真实 Key 写进配置文件
+    key_env: "SERVERCHAN_SEND_KEY"
+    api_base_url: "https://sctapi.ftqq.com"
+    timeout_seconds: 15
+    channel: ""

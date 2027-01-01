@@ -1,0 +1,119 @@
+[
+  {
+    "weekday": {"en": "Mon", "cn": "星期一", "ja": "月曜日", "id": 1},
+    "items": [
+      {
+        "id": 101,
+        "type": 2,
+        "name": "Alpha Sample",
+        "name_cn": "示例阿尔法",
+        "air_date": "2026-10-05",
+        "air_weekday": 1,
+        "eps": 12,
+        "images": {
+          "small": "https://example.invalid/101-small.jpg",
+          "medium": "https://example.invalid/101-medium.jpg",
+          "common": "https://example.invalid/101-common.jpg"
+        },
+        "rating": {"score": 8.2, "total": 3000, "rank": 120},
+        "collection": {"doing": 12000, "collect": 8000, "wish": 5000}
+      },
+      {
+        "id": 102,
+        "type": 2,
+        "name": "Beta Sample",
+        "name_cn": "示例贝塔",
+        "air_date": "2026-10-06",
+        "air_weekday": 2,
+        "eps": 13,
+        "images": {"small": "https://example.invalid/102-small.jpg", "common": "https://example.invalid/102-common.jpg"},
+        "rating": {"score": 7.5, "total": 800, "rank": 900},
+        "collection": {"doing": 800, "collect": 500, "wish": 2000}
+      },
+      {
+        "id": 105,
+        "type": 1,
+        "name": "Not An Anime",
+        "name_cn": "非动画条目",
+        "images": {},
+        "rating": {"score": 9.9, "total": 99999, "rank": 1},
+        "collection": {"doing": 999999, "collect": 0, "wish": 0}
+      }
+    ]
+  },
+  {
+    "weekday": {"en": "Tue", "cn": "星期二", "ja": "火曜日", "id": 2},
+    "items": [
+      {
+        "id": 101,
+        "type": 2,
+        "name": "Alpha Sample",
+        "name_cn": "示例阿尔法",
+        "air_date": "2026-10-05",
+        "air_weekday": 1,
+        "eps": 12,
+        "images": {
+          "small": "https://example.invalid/101-small.jpg",
+          "medium": "https://example.invalid/101-medium.jpg",
+          "common": "https://example.invalid/101-common.jpg"
+        },
+        "rating": {"score": 8.2, "total": 3000, "rank": 120},
+        "collection": {"doing": 12000, "collect": 8000, "wish": 5000}
+      },
+      {
+        "id": 103,
+        "type": 2,
+        "name": "Gamma Sample",
+        "name_cn": "示例伽马",
+        "air_date": "2026-10-07",
+        "air_weekday": 3,
+        "eps": 12,
+        "images": {"small": "https://example.invalid/103-small.jpg", "common": "https://example.invalid/103-common.jpg"},
+        "rating": {"score": 7.2, "total": 800, "rank": 1000},
+        "collection": {"doing": 800, "collect": 300, "wish": 1000}
+      },
+      {
+        "id": 104,
+        "type": 2,
+        "name": "Delta Sample",
+        "name_cn": "示例德尔塔",
+        "air_date": "2026-10-08",
+        "air_weekday": 4,
+        "eps": 12,
+        "images": {"small": "https://example.invalid/104-small.jpg", "common": "https://example.invalid/104-common.jpg"},
+        "rating": {"score": 7.0, "total": 1000, "rank": 800},
+        "collection": {"doing": 800, "collect": 700, "wish": 3000}
+      }
+    ]
+  },
+  {
+    "weekday": {"en": "Wed", "cn": "星期三", "ja": "水曜日", "id": 3},
+    "items": [
+      {
+        "id": 106,
+        "type": 2,
+        "name": "Epsilon Sample",
+        "name_cn": "",
+        "air_date": "2026-11-01",
+        "air_weekday": 7,
+        "eps_count": 12,
+        "images": {"small": "https://example.invalid/106-small.jpg"},
+        "rating": {}
+      },
+      {
+        "id": 107,
+        "type": 2,
+        "name": "Zeta Sample",
+        "name_cn": "示例泽塔",
+        "air_date": "2026-10-09",
+        "air_weekday": 5,
+        "eps": 12,
+        "images": {"small": "https://example.invalid/107-small.jpg", "common": "https://example.invalid/107-common.jpg"},
+        "rating": {"score": 7.8, "total": 800, "rank": 700},
+        "collection": {"doing": 800, "collect": 400, "wish": 1500}
+      },
+      {"type": 2, "name": "Missing id should be ignored"},
+      "not a dict"
+    ]
+  }
+]
