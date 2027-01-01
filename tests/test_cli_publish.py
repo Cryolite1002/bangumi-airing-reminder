@@ -86,7 +86,7 @@ class FakePublisher:
         resolved = [Path(p).resolve() for p in paths]
         self.publish_calls.append((resolved, message))
         return {
-            p: f"https://raw.githubusercontent.com/testowner/testrepo/sha{len(self.publish_calls)}/{p.relative_to(self.root).as_posix()}"
+            p: f"https://cdn.jsdelivr.net/gh/testowner/testrepo@sha{len(self.publish_calls)}/{p.relative_to(self.root).as_posix()}"
             for p in resolved
         }
 
@@ -187,7 +187,7 @@ def test_actions_publish_flow_renders_uploads_sends_with_image_then_persists_not
     assert published_paths == [config.render.update_output_path.resolve()]
     assert config.render.update_output_path.is_file()
     image_url = (
-        "https://raw.githubusercontent.com/testowner/testrepo/sha1/output/update_notification.png"
+        "https://cdn.jsdelivr.net/gh/testowner/testrepo@sha1/output/update_notification.png"
     )
     assert waited[-1] == image_url
     assert len(notifier2.calls) == 1
@@ -290,7 +290,7 @@ notify:
     assert config.render.monthly_output_path.is_file()
     assert len(publisher.publish_calls) == 1
     assert publisher.publish_calls[0][0] == [config.render.monthly_output_path.resolve()]
-    url = "https://raw.githubusercontent.com/testowner/testrepo/sha1/output/monthly_top10.png"
+    url = "https://cdn.jsdelivr.net/gh/testowner/testrepo@sha1/output/monthly_top10.png"
     assert waited == [url]
     assert len(notifier.calls) == 1
     title, desp = notifier.calls[0]

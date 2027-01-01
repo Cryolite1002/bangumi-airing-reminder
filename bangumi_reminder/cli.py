@@ -361,7 +361,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             status = "failed"
             detail = ""
             if publish_failed or update_url is None:
-                detail = "更新通知图未能发布到公网 raw URL；未发送 Server酱，保留待通知状态，下次重试"
+                detail = "更新通知图未能发布到公网 CDN URL；未发送 Server酱，保留待通知状态，下次重试"
             elif notifier is None:
                 status = "disabled"
                 detail = (

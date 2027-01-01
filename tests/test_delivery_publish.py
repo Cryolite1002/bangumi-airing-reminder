@@ -31,10 +31,10 @@ def test_monthly_push_cadence_and_markdown():
         monthly_push_due(MonthlyNotifyConfig(True, "hourly"), "2027-01-01")
 
     title, desp = build_monthly_notification(
-        "2027-01-01", "https://raw.githubusercontent.com/u/r/abc/output/monthly_top10.png"
+        "2027-01-01", "https://cdn.jsdelivr.net/gh/u/r@abc/output/monthly_top10.png"
     )
     assert title == "本月热门 Top10｜2027-01-01"
-    assert "![本月热门 Top10](https://raw.githubusercontent.com/u/r/abc/output/monthly_top10.png)" in desp
+    assert "![本月热门 Top10](https://cdn.jsdelivr.net/gh/u/r@abc/output/monthly_top10.png)" in desp
     assert "非官方排行" in desp
     assert len(title) <= 60 and len(desp) <= 32000
 
@@ -62,7 +62,7 @@ def test_git_raw_publisher_real_commit_push_and_raw_url(tmp_path):
     new_sha = git(repo, "rev-parse", "HEAD")
     assert new_sha != first
     assert urls[image.resolve()] == (
-        f"https://raw.githubusercontent.com/owner/repo/{new_sha}/output/update_notification.png"
+        f"https://cdn.jsdelivr.net/gh/owner/repo@{new_sha}/output/update_notification.png"
     )
     assert "chore: update image" in git(bare, "log", "-1", "--format=%s", "main")
     assert git(bare, "rev-parse", "main") == new_sha
@@ -88,8 +88,9 @@ def test_git_raw_publisher_real_commit_push_and_raw_url(tmp_path):
 
 
 class FakeHttpResponse:
-    def __init__(self, status):
+    def __init__(self, status, content_type="image/png"):
         self.status_code = status
+        self.headers = {"content-type": content_type}
         self.closed = False
 
     def close(self):
@@ -124,6 +125,15 @@ def test_wait_for_public_url_retries_until_200_and_closes_responses():
     assert r1.closed and r2.closed
     assert sleeps == [1.0, 1.0]
     assert session.calls[0][1]["stream"] is True
+
+    # 200 但不是图片（例如 CDN 返回的错误页）不算成功。
+    html = FakeHttpResponse(200, content_type="text/html")
+    assert wait_for_public_url(
+        "https://cdn.example/img.png",
+        timeout_seconds=0,
+        session=FakeHttpSession([html]),
+        sleep=lambda _: None,
+    ) is False
 
     failing = FakeHttpSession([FakeHttpResponse(503)])
     assert wait_for_public_url("https://x", timeout_seconds=0, session=failing, sleep=lambda _: None) is False

@@ -1,4 +1,4 @@
-"""把生成的图片提交/推送到 GitHub，并得到可被 Server酱 访问的 raw URL。"""
+"""把生成的图片提交/推送到 GitHub，并得到可被 Server酱/微信访问的 jsDelivr CDN URL。"""
 from __future__ import annotations
 
 import os
@@ -18,6 +18,14 @@ class ImagePublishError(RuntimeError):
 
 
 class GitRawPublisher:
+    """提交并推送图片，再生成 jsDelivr 的 GitHub 内容 CDN 地址。
+
+    类名保留以兼容已有调用；默认不再使用 raw.githubusercontent.com，
+    因为该域名在部分国内网络和微信/Server酱 图片抓取环境中不可达。
+    """
+
+    CDN_URL_TEMPLATE = "https://cdn.jsdelivr.net/gh/{slug}@{sha}/{path}"
+
     def __init__(
         self,
         repo_root: str | Path,
@@ -115,8 +123,8 @@ class GitRawPublisher:
         for path in paths:
             resolved = Path(path).resolve()
             encoded_path = quote(self._relative(resolved), safe="/")
-            urls[resolved] = (
-                f"https://raw.githubusercontent.com/{slug}/{sha}/{encoded_path}"
+            urls[resolved] = self.CDN_URL_TEMPLATE.format(
+                slug=slug, sha=sha, path=encoded_path
             )
         return urls
 
@@ -143,7 +151,10 @@ def wait_for_public_url(
                     stream=True,
                 )
                 try:
-                    if int(response.status_code) == 200:
+                    content_type = str(
+                        (getattr(response, "headers", None) or {}).get("content-type", "")
+                    ).lower()
+                    if int(response.status_code) == 200 and content_type.startswith("image/"):
                         return True
                 finally:
                     if hasattr(response, "close"):

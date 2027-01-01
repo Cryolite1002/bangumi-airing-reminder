@@ -5,7 +5,7 @@
 - 每天抓取 Bangumi 当前在播动画，生成「本月热门 Top10」榜单图片；
 - 追踪指定番剧的放送进度，发现新增已播集数时生成更新通知图；
 - 追踪状态保存在仓库的 `state/progress.json`，跨运行、跨机器持久化；
-- 图片提交到公开仓库后，通过 GitHub raw 公网 URL 嵌入 **Server酱** Markdown 消息，推送到微信消息详情；
+- 图片提交到公开仓库后，通过 **jsDelivr CDN** 的 GitHub 内容 URL 嵌入 **Server酱** Markdown 消息，推送到微信消息详情；
 - 不读取 Bangumi 用户收藏，不需要 Bangumi Token，也不做网页服务。
 
 > 本项目只整理 Bangumi 的公开作品数据，适合学习与个人追番提醒。榜单和评分请以 Bangumi 原站及实际放送为准。
@@ -108,14 +108,16 @@ Server酱只接受公网图片 URL，不接受本地文件或 base64。因此云
 检测到更新
 → Pillow 渲染 output/update_notification.png
 → git add / commit / push 到公开 GitHub 仓库
-→ 根据新提交 SHA 生成 raw URL
+→ 根据新提交 SHA 生成 jsDelivr CDN URL：
+  https://cdn.jsdelivr.net/gh/<owner>/<repo>@<sha>/output/update_notification.png
 → 轮询确认 URL 可访问
-→ Server酱 desp 内嵌 ![追番更新通知图](raw URL)
+→ Server酱 desp 内嵌 ![追番更新通知图](CDN URL)
 → 微信消息详情中显示图片
 → 成功后标记已通知 → 导出状态 JSON → 再提交回仓库
 ```
 
 - 图片 URL 带 commit SHA，同名文件内容更新后 URL 自动变化，避免微信/Server酱缓存旧图；
+- 选择 jsDelivr 而不是 `raw.githubusercontent.com`：后者在部分国内网络及微信/Server酱 图片抓取环境中可能不可达，表现为消息能收到但图片显示问号；
 - Markdown 图片只在消息**详情页**显示；微信聊天列表卡片通常只显示标题摘要；
 - 月卡同样支持带图推送，默认**每周一**（`notify.monthly.cadence: weekly`）。
 
@@ -127,7 +129,7 @@ Server酱只接受公网图片 URL，不接受本地文件或 base64。因此云
 
 ### 1. Fork 仓库
 
-在 GitHub 页面点击 **Fork**，把仓库复制到自己的账号下。仓库需要是 **Public**，这样 `raw.githubusercontent.com` 的图片 URL 才能被 Server酱匿名访问。
+在 GitHub 页面点击 **Fork**，把仓库复制到自己的账号下。仓库需要是 **Public**，这样 jsDelivr 才能读取公开仓库内容并把图片分发给 Server酱/微信。
 
 ### 2. 启用 Actions
 
@@ -412,7 +414,7 @@ bangumi-airing-reminder/
 │   ├── update_render.py          单部/多部更新通知图
 │   ├── notifications.py          Server酱 Turbo 客户端
 │   ├── delivery.py               月卡推送频率、月卡带图文案
-│   └── publish.py                git commit/push、GitHub raw URL、可访问性轮询
+│   └── publish.py                git commit/push、jsDelivr CDN URL、可访问性轮询
 ├── output/                       渲染结果
 ├── tests/                        离线单元/集成测试与样例响应
 └── README.md
@@ -435,7 +437,8 @@ bangumi-airing-reminder/
 
 ### Q3：有文字消息，但图片不显示？
 
-- 仓库必须是 Public，`raw.githubusercontent.com/...` 才能匿名访问；
+- 仓库必须是 Public，jsDelivr 才能读取 `cdn.jsdelivr.net/gh/<owner>/<repo>@<sha>/...`；
+- 日志应形如 `公开图片：https://cdn.jsdelivr.net/gh/...`；早期版本使用的 `raw.githubusercontent.com` 在部分国内网络和微信/Server酱 图片抓取环境中不可达，会出现问号；
 - 查看运行日志里是否有「公开图片」URL，以及是否等待到 URL 可访问；
 - 图片只会在 Server酱消息**详情页**显示，且需点击/展开详情；
 - 确认使用的是 `--publish-images` 模式（GitHub Actions 已默认使用）；
@@ -482,7 +485,7 @@ bangumi-airing-reminder/
 
 ## 已知限制与注意事项
 
-- **公开仓库**：默认发布器只支持公开 GitHub raw URL；私有仓库需要自行换成对象存储或其他图片托管。
+- **公开仓库**：默认发布器通过 jsDelivr 读取公开 GitHub 仓库内容；私有仓库需要自行换成对象存储或其他图片托管。jsDelivr 对公开仓库的首次新提交可能有短暂缓存/抓取延迟，发布器按 commit SHA 访问并轮询可访问性。
 - **不是官方榜**：本月热门按当前在播作品的 `doing` 计算，不是官方月度榜单，也不是严格意义的当月新增热度。
 - **仅手动关注列表**：只检查 `tracked_subjects`，不会自动跟踪所有在播动画。
 - **集数口径**：只计算 `type=0` 本篇且 `airdate` 已到的章节；无日期、特别篇、OP/ED 不计入。
