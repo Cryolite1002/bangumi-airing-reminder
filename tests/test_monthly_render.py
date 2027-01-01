@@ -110,6 +110,27 @@ def test_ellipsize_and_wrap_respect_measured_pixel_width():
         assert bbox[2] - bbox[0] <= 120
 
 
+def test_wrap_title_prefers_latin_word_boundaries():
+    bold, _ = fonts()
+    font = ImageFont.truetype(str(bold), 32)
+    image = Image.new("RGB", (10, 10), "white")
+    draw = ImageDraw.Draw(image)
+    lines = wrap_title(
+        draw,
+        "BanG Dream! MyGO!!!!!! // Ave Mujica - The Die is Cast",
+        font,
+        230,
+        max_lines=2,
+    )
+    assert len(lines) == 2
+    assert lines[0] == "BanG Dream!"
+    assert lines[-1].endswith("…")
+    assert all(line.strip() != "M" for line in lines)
+    for line in lines:
+        bbox = draw.textbbox((0, 0), line, font=font)
+        assert bbox[2] - bbox[0] <= 230
+
+
 def test_placeholder_cover_is_solid_color_with_centered_initial():
     bold, _ = fonts()
     font = ImageFont.truetype(str(bold), 48)

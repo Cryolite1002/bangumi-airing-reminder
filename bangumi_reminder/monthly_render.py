@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import math
 import os
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -350,22 +351,41 @@ def wrap_title(
     max_width: int,
     max_lines: int = 2,
 ) -> list[str]:
-    """按实际像素宽度折行；超过 max_lines 时最后一行加省略号。"""
+    """按实际像素宽度折行；超过 max_lines 时最后一行加省略号。
+
+    中文逐字可断；拉丁字母单词尽量整体换行，避免把 "MyGO" 拆成 "M" + "yGO"。
+    单个拉丁 token 本身就超宽时仍退回逐字符切分。
+    """
     normalized = " ".join(text.split())
     if not normalized:
         return ["#未知"]
+    tokens: list[str] = []
+    for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9!?.,:;'’_\-/&]*|\s+|.", normalized):
+        if not token.isspace() and _text_width(draw, token, font) > max_width:
+            tokens.extend(token)
+        else:
+            tokens.append(token)
+
     lines: list[str] = []
     current = ""
-    for char in normalized:
-        if _text_width(draw, current + char, font) <= max_width:
-            current += char
+    pending_space = False
+    for token in tokens:
+        if token.isspace():
+            pending_space = bool(current)
+            continue
+        separator = " " if pending_space and current else ""
+        candidate = current + separator + token
+        if _text_width(draw, candidate, font) <= max_width:
+            current = candidate
+            pending_space = False
             continue
         if len(lines) + 1 >= max_lines:
-            lines.append(ellipsize_text(draw, current + char, font, max_width))
+            lines.append(ellipsize_text(draw, current + separator + token, font, max_width))
             return lines
         if current.strip():
             lines.append(current.rstrip())
-        current = char.lstrip()
+        current = token.lstrip()
+        pending_space = False
     if current or not lines:
         lines.append(current.rstrip())
     return lines[:max_lines]
